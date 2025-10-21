@@ -1,0 +1,46 @@
+FROM python:3.13-slim-bookworm
+
+# Install dependencies (Java + curl + bash + tini + procps)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jdk \
+    curl \
+    bash \
+    tini \
+    procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# Environment variables
+ENV SPARK_HOME=/opt/spark
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV PATH="${JAVA_HOME}/bin:${SPARK_HOME}/bin:${SPARK_HOME}/sbin:${PATH}"
+ENV SPARK_MASTER_PORT=7077
+ENV SPARK_MASTER_WEBUI_PORT=8080
+
+# Build args
+ARG SPARK_VERSION=3.5.5
+ARG HADOOP_VERSION=3
+ARG ICEBERG_VERSION=1.6.0
+ARG SCALA_VERSION=2.12
+ARG SPARK_PACKAGE=spark-${SPARK_VERSION}-bin-hadoop${HADOOP_VERSION}
+
+# Download and extract Spark
+RUN mkdir -p /opt/spark \
+    && curl -fsSL https://archive.apache.org/dist/spark/spark-3.5.5/spark-3.5.5-bin-hadoop3.tgz -o /opt/spark/spark.tgz \
+    && tar -xzf /opt/spark/spark.tgz -C /opt/spark --strip-components=1 \
+    && rm /opt/spark/spark.tgz
+
+# Download Iceberg Spark runtime JAR
+RUN mkdir -p $SPARK_HOME/jars \
+    && curl -L -o $SPARK_HOME/jars/iceberg-spark-runtime-${SCALA_VERSION}-${ICEBERG_VERSION}.jar \
+       https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-${SCALA_VERSION}/${ICEBERG_VERSION}/iceberg-spark-runtime-${SCALA_VERSION}-${ICEBERG_VERSION}.jar
+
+WORKDIR $SPARK_HOME
+
+# Copy Spark config
+COPY ./spark-defaults.conf $SPARK_HOME/conf/
+
+# Expose ports
+EXPOSE 7077 8080
+
+# Use tini as init system
+ENTRYPOINT ["/usr/bin/tini", "--"]

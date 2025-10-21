@@ -1,0 +1,144 @@
+# Telemetry ETL Pipeline
+
+This repository contains a data pipeline for processing telemetry and device 
+configuration data using **Airflow**, **DuckDB**, **Spark + Iceberg**, and **Python**. 
+The pipeline supports batch-wise transformation, anomaly detection, validation, 
+Iceberg storage with upserts, schema evolution, and reporting.
+
+
+## Setup & Run
+
+### 1. Prerequisites
+
+- Docker >= 20.x
+- Docker Compose >= 2.x
+- Access to ports `8080` (Airflow web UI) and `7077` (Spark master)
+
+### 2. Clone the repo
+
+```bash
+gh repo clone priyaaarora951/SatSureAnalyticsAssignment
+
+### 3. Build and start services
+docker compose up --build -d
+
+This will start the following services:
+
+Postgres: Airflow metadata DB
+
+Redis: Celery broker
+
+Airflow Webserver, Scheduler, Worker
+
+Spark Master & Worker
+
+Volumes:
+
+Airflow logs, dags, plugins
+
+Spark Iceberg warehouse
+
+### 4. Access Airflow UI
+
+Open http://localhost:8080
+ and log in using:
+
+Username: airflow
+
+Password: airflow
+
+### 5. Trigger DAGs
+
+core_telemetry_pipeline: Runs hourly, processes telemetry snapshot, performs validation, transformation, anomaly detection, and stores in Iceberg.
+
+device_config_pipeline: Runs weekly, ingests device configuration, validates, transforms, and stores in Iceberg.
+
+## Airflow DAGs
+## 1. core_telemetry_pipeline
+
+Tasks:
+
+ingest_telemetry: Reads telemetry snapshot and config files, stores in DuckDB.
+
+validate_telemetry: Performs validation, checks for nulls, duplicates, outliers.
+
+transform_and_store_batches: Batch-wise transformation, calibration, anomaly detection, writes to Iceberg.
+
+export_pipeline_report: Generates CSV report with metrics.
+
+Metrics Captured:
+
+Total records processed
+
+Anomalies detected
+
+Iceberg commit stats (files, partitions updated)
+
+Task execution times
+
+## 2. device_config_pipeline
+
+Tasks:
+
+ingest_config_data: Ingests device configuration.
+
+validate_config_data: Validates critical fields and logs issues.
+
+transform_config_data: Normalizes device config.
+
+load_config_data: Loads into Iceberg table.
+
+(Optional) generate_config_reports: Produces summary CSV reports.
+
+### 5. Design Choices
+## Iceberg Schema & Partitioning
+
+Warehouse Path: /data/iceberg_warehouse
+
+Partition Columns: event_date, device_type
+Partitioning by event_date ensures daily query efficiency; device_type supports analytics per device type.
+
+Schema Evolution: Supports addition of new sensor fields automatically during transformation.
+
+Optimizations: File-level stats, snapshots, compaction enabled for fast query planning.
+
+Anomaly Detection Logic
+
+## Predefined thresholds:
+
+Upper: 100
+
+Lower: 0
+
+Flags any telemetry reading outside this range.
+
+Validation task logs anomalies to a CSV for auditing.
+
+Upsert Strategy
+
+Keys: device_id + timestamp
+
+Merge late-arriving data into Iceberg tables.
+
+Supports batch-wise upserts to prevent duplicates.
+
+Ensures consistency even with delayed telemetry ingestion.
+
+### 6. Sample Reports
+
+## CSV Metrics (/data/reports/pipeline_metrics.csv):
+
+dag_run_time	records_processed	anomalies_detected	iceberg_file_count	partitions_updated	transform_time	validate_time	store_time
+2025-10-21T08:00	150000	12	5	3	120.5	30.2	45.0
+
+Includes total records, anomalies, Iceberg commit stats, and per-task durations.
+
+### 7. Notes
+
+DuckDB is used as an intermediate snapshot store for fast analytical queries.
+
+Spark + Iceberg enables large-scale batch storage and incremental updates.
+
+All DAG tasks are idempotent and support retries.
+
+Configurable via dag_config.ini and settings.py

@@ -1,0 +1,53 @@
+<<<<<<< HEAD
+# Use a valid base image tag
+FROM apache/airflow:2.5.1-python3.10
+
+# Get root privileges for system-level installs
+USER root
+
+# Install system dependencies (if your DAGs need them)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        gcc \
+        g++ \
+        libssl-dev \
+        libffi-dev \
+        python3-dev \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Switch back to the Airflow user (recommended for pip installs)
+USER airflow
+
+# Upgrade pip, setuptools, wheel, and packaging to recent versions
+RUN pip install --upgrade pip setuptools wheel packaging
+
+# Pre-install a compatible PySpark version before the Airflow provider
+RUN pip install pyspark==3.5.3
+
+# Now safely install the Airflow Spark provider
+RUN pip install apache-airflow-providers-apache-spark==5.3.2
+
+# Install your DAG-level dependencies
+=======
+FROM apache/airflow:2.10.4
+RUN pip install --upgrade pip \
+    && pip install --default-timeout=120 --retries=5 apache-airflow-providers-apache-spark
+
+# Install Python dependencies required by your DAGs
+>>>>>>> ec9928e (Monitor, load modules with other chnages)
+RUN pip install --no-cache-dir \
+    pandas \
+    pyarrow \
+    duckdb \
+    requests \
+    pendulum \
+    openpyxl \
+<<<<<<< HEAD
+    fastparquet \
+    pytest \
+    pyiceberg==0.10.0
+=======
+    fastparquet \ 
+    pytest
+>>>>>>> ec9928e (Monitor, load modules with other chnages)
